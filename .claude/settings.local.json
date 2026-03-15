@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "d:\\VLA"
+    ]
+  },
+  "env": {
+    "DISABLE_EAGER_INPUT_STREAMING": "1"
+  }
+}

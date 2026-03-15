@@ -81,11 +81,35 @@ S3: s3://vla-project/datasets/processed/
 
 | Dataset | Episodes | Purpose | Weight |
 |---------|----------|---------|--------|
-| BridgeData V2 | ~60K | Diverse tabletop manipulation | 40% |
-| Open X-Embodiment (filtered) | ~100K | Multi-task generalization | 30% |
-| Custom collected | 50-200 | Target robot + tasks | 30% |
+| Isaac Sim synthetic (domain randomized) | 10K-50K | Target robot + tasks, photorealistic | 40% |
+| BridgeData V2 | ~60K | Diverse real-world tabletop manipulation | 30% |
+| Open X-Embodiment (filtered) | ~100K | Multi-task generalization | 20% |
+| Real demonstrations (Phase 3, if applicable) | 50-200 | Sim-to-real fine-tuning | 10% |
 
-Rationale: Heavy weight on custom data ensures model works on our specific robot. Open-source data provides general manipulation understanding.
+Rationale: Heavy weight on Isaac Sim synthetic data ensures model works in our target environment. Domain randomization bridges the visual gap. Open-source real data provides grounding. Real demos added later only if doing sim-to-real transfer.
+
+### Synthetic Data Generation (Isaac Sim)
+
+```
+Isaac Sim Scene
+  - Franka Panda arm
+  - Randomized tabletop (textures, colors)
+  - Randomized objects (position, scale, color)
+  - Randomized lighting (direction, intensity, color temp)
+  - Randomized camera pose (small jitter)
+  |
+  v
+Scripted Policy or RL Policy
+  - Executes task (pick, place, stack, etc.)
+  - Records: images, joint states, end-effector poses, gripper state
+  |
+  v
+Dataset (LeRobot-compatible format)
+  - Paired with language annotations
+  - Uploaded to S3
+```
+
+Target: 1K-5K episodes per task, 5-10 tasks = 5K-50K total episodes.
 
 ### Training Configuration
 
@@ -173,24 +197,25 @@ Plan: Start with BF16 + KV-cache. Add quantization if inference is too slow.
 
 ---
 
-## Data Collection (Custom)
+## Data Collection
 
-### Teleoperation Setup
-- **Leader-follower** (preferred): Second arm as input device, or gamepad/SpaceMouse
-- **Keyboard**: Fallback, slower but works
-- Record: images (both cameras), joint positions, end-effector pose, gripper state, language annotation
+### Primary: Isaac Sim Synthetic Data
+- **Scripted policies:** Hand-coded pick-and-place, stacking, pouring policies in Isaac Lab
+- **RL-trained policies:** Train task-specific policies with Isaac Lab RL, then use as "expert" demonstrators
+- **Domain randomization** handles augmentation automatically (textures, lighting, positions)
+- Language annotations: template-based ("pick up the {color} {object} and place it on the {target}")
+- Save in LeRobot-compatible format → upload to S3
 
-### Collection Protocol
-1. Define task (e.g., "pick up red block, place on blue plate")
-2. Record 20-50 demonstrations per task
-3. Annotate each with language instruction (and paraphrases)
-4. Save in LeRobot-compatible format
-5. Upload to S3
+### Secondary: Real-World Data (Phase 3, optional)
+- **Teleoperation:** Leader-follower arm, gamepad, or keyboard
+- Record: images (both cameras), joint positions, end-effector pose, gripper state
+- 20-50 demonstrations per task
+- Used for sim-to-real fine-tuning only
 
-### Data Augmentation
-- Color jitter on images (robustness to lighting)
-- Language paraphrasing (robustness to instruction phrasing)
+### Data Augmentation (on top of domain randomization)
+- Language paraphrasing (robustness to instruction phrasing) — can use Claude API via Bedrock
 - Action noise injection (optional, for exploration)
+- Image augmentation less needed since Isaac Sim domain randomization covers this
 
 ---
 
@@ -219,12 +244,14 @@ Plan: Start with BF16 + KV-cache. Add quantization if inference is too slow.
 | Layer | Technology |
 |-------|-----------|
 | VLA Model | OpenVLA (7B) → fine-tuned |
+| Simulation | NVIDIA Isaac Sim + Isaac Lab |
+| Sim Robot | Franka Emika Panda (7-DOF) |
 | Training Framework | PyTorch + FSDP + Accelerate |
 | Data Format | LeRobot / RLDS compatible |
+| Synthetic Data | Isaac Sim scripted/RL policies + domain randomization |
 | Experiment Tracking | Weights & Biases |
 | Inference | PyTorch + BF16 (+ quantization if needed) |
-| Robot Framework | LeRobot or custom Python |
-| Camera | OpenCV USB capture |
-| Speech-to-Text | Whisper (local) |
+| Robot Framework (real) | LeRobot or custom Python (Phase 3) |
+| Speech-to-Text | Whisper (local, Phase 3) |
 | Serving (web demo) | Gradio + FastAPI |
 | Cloud | AWS (EC2, S3, ECR, CloudWatch) |

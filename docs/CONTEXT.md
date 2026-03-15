@@ -24,21 +24,29 @@
 | CloudWatch | Monitoring training runs | Minimal |
 | Lambda | Lightweight API endpoints | Minimal |
 
-### Hardware (To Acquire)
+### Local Hardware (Available Now)
+| Item | Spec | Notes |
+|------|------|-------|
+| GPU | NVIDIA GeForce RTX 2060 (6GB VRAM) | Minimum for Isaac Sim dev. Good for inference testing |
+| RAM | 16GB | Sufficient for Isaac Sim development |
+| OS | Windows 11 | Isaac Sim supported on Windows |
+
+### Physical Hardware (Future — Phase B, only if sim works)
 | Item | Estimated Cost | Purpose |
 |------|---------------|---------|
-| SO-100 robot arm (or Koch v1.1) | ~$250-400 | Primary demo hardware |
+| SO-100 robot arm (or Koch v1.1) | ~$250-400 | Sim-to-real transfer target |
 | USB camera (2x) | ~$50-100 | Wrist-mount + third-person view |
 | Manipulation objects | ~$30-50 | Blocks, cups, plates for tasks |
 | Desk clamp / mounting | ~$20-30 | Stable arm mounting |
-| **Total hardware budget** | **~$350-600** | |
+| **Total hardware budget** | **~$350-600** | **Deferred until model works in sim** |
 
 ### Software / Frameworks (No Cost)
 - **OpenVLA** — open-source VLA model (fine-tunable, based on Prismatic VLM + diffusion policy)
+- **NVIDIA Isaac Sim + Isaac Lab** — primary simulation environment (photorealistic rendering, domain randomization, RL training)
 - **LeRobot (Hugging Face)** — robotics ML framework with data collection, training, and eval tools
+- **MuJoCo** — lightweight physics sim for quick local testing (backup/sanity checks)
 - **PyTorch + FSDP/DeepSpeed** — distributed training
-- **ROS2** (optional) — robot middleware if needed
-- **Isaac Sim** (optional) — NVIDIA simulation for synthetic data
+- **ROS2** (optional) — robot middleware for real hardware later
 
 ### Existing Datasets (Open Source)
 - **Open X-Embodiment** — Google's massive multi-robot dataset
@@ -50,8 +58,19 @@
 
 1. **Time:** This is a side project alongside school — need efficient use of compute (don't leave instances running idle)
 2. **Budget discipline:** Don't burn all $25K on one failed training run. Start small, validate, scale up.
-3. **Hardware lead time:** Robot arms may take weeks to ship — order early, start with sim or existing datasets
-4. **Single person:** No team — must automate as much as possible (CI/CD for training, auto-shutdown scripts, etc.)
+3. **Local GPU is limited:** RTX 2060 (6GB) can run Isaac Sim for dev but not for heavy rendering or training — use AWS for that
+4. **No physical robot yet:** Sim-first approach. Hardware purchase deferred until model is proven in simulation.
+5. **Single person:** No team — must automate as much as possible (CI/CD for training, auto-shutdown scripts, etc.)
+
+## Development Strategy: Local + AWS Split
+
+| Task | Where | Why |
+|------|-------|-----|
+| Isaac Sim scene setup, scripting, debugging | Local (RTX 2060) | Fast iteration, no cost |
+| Photorealistic data generation (domain randomization) | AWS g5.xlarge | Needs more VRAM |
+| Model training (fine-tuning) | AWS p4d.24xlarge | Needs 8x A100 |
+| Quick inference tests | Local (RTX 2060) | Free |
+| Final demo renders / videos | AWS g5.xlarge | Pretty output |
 
 ## Prior Art / Inspiration
 

@@ -1,6 +1,6 @@
-# VLA: Vision-Language-Action Model for Consumer Robot Arms
+# VLA: Vision-Language-Action Model for Robot Manipulation
 
-An open-source VLA model that takes natural language commands and controls a real robot arm. Trained on AWS with $25K in credits, deployed on a ~$250 consumer arm.
+An open-source VLA model that takes natural language commands and controls a robot arm. Trained on AWS with $25K in credits, validated in NVIDIA Isaac Sim, with a path to real hardware.
 
 **Say "pick up the red block" → robot does it.**
 
@@ -11,8 +11,9 @@ An open-source VLA model that takes natural language commands and controls a rea
 A fine-tuned Vision-Language-Action model (based on OpenVLA) that:
 - Takes a **text instruction** ("stack the blocks") + **camera images** as input
 - Outputs **robot actions** (joint movements) in real-time
-- Runs on a consumer robot arm (SO-100 or Koch v1.1)
-- Is fully open-source: weights, training code, data pipeline, deployment scripts
+- Validated in **NVIDIA Isaac Sim** with photorealistic rendering
+- Path to **real hardware** deployment (SO-100 or Koch v1.1) via sim-to-real transfer
+- Fully open-source: weights, training code, sim environments, deployment scripts
 
 ## Documentation
 
@@ -46,9 +47,10 @@ VLA/
 ## Tech Stack
 
 - **Model:** OpenVLA (7B) — fine-tuned
+- **Simulation:** NVIDIA Isaac Sim + Isaac Lab (Franka Panda)
 - **Training:** PyTorch + FSDP on AWS p4d.24xlarge (8x A100)
-- **Data:** BridgeData V2 + Open X-Embodiment + custom demonstrations
-- **Robot:** SO-100 or Koch v1.1 (~$250 consumer arm)
+- **Data:** Isaac Sim synthetic + BridgeData V2 + Open X-Embodiment
+- **Robot (future):** SO-100 or Koch v1.1 (~$250 consumer arm)
 - **Inference:** PyTorch + quantization, targeting >5 Hz control
 - **Tracking:** Weights & Biases
 

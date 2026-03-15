@@ -2,6 +2,38 @@
 
 ## System Overview
 
+### Sim Pipeline (Primary — Phase 0-2)
+
+```
+                         +------------------+
+                         | Language Command  |
+                         | (text instruction)|
+                         +--------+---------+
+                                  |
+                    +-------------v--------------+
+                    |        VLA Model            |
+                    |  (Vision-Language-Action)    |
+                    |                             |
+                    |  Inputs:                    |
+                    |   - Language instruction     |
+                    |   - Camera image(s) from sim |
+                    |                             |
+                    |  Output:                    |
+                    |   - Action (joint deltas     |
+                    |     or end-effector pose)    |
+                    +-------------+--------------+
+                                  |
+                    +-------------v--------------+
+                    |      Isaac Sim              |
+                    |  - Franka Panda arm          |
+                    |  - Tabletop environment      |
+                    |  - Simulated cameras         |
+                    |  - Physics + rendering       |
+                    +-----------------------------+
+```
+
+### Real Hardware Pipeline (Phase 3 — optional, after sim works)
+
 ```
                          +------------------+
                          |   User Input     |
@@ -15,20 +47,11 @@
                                   |
                     +-------------v--------------+
                     |        VLA Model            |
-                    |  (Vision-Language-Action)    |
-                    |                             |
-                    |  Inputs:                    |
-                    |   - Language instruction     |
-                    |   - Camera image(s)          |
-                    |                             |
-                    |  Output:                    |
-                    |   - Action (joint deltas     |
-                    |     or end-effector pose)    |
                     +-------------+--------------+
                                   |
                          +--------v---------+
                          |  Action Executor  |
-                         |  (Robot Control)  |
+                         |  (Safety + IK)    |
                          +--------+---------+
                                   |
                          +--------v---------+
@@ -40,9 +63,15 @@
 ## Component Breakdown
 
 ### 1. Input Pipeline
+**In Sim (Primary):**
+- **Language** → text instruction (typed or from dataset)
+- **Cameras** → Isaac Sim virtual cameras (wrist + overhead), configurable resolution
+- Images preprocessed: resize, normalize, crop to model input size
+- Domain randomization: textures, lighting, object color/position, camera jitter
+
+**On Real Hardware (Future):**
 - **Microphone** → Whisper (local, runs on CPU) → text instruction
 - **Cameras** → 2x USB cameras (wrist + overhead), 640x480 @ 10-30 Hz
-- Images preprocessed: resize, normalize, crop to model input size
 
 ### 2. VLA Model (Core)
 - See [DESIGN.md](DESIGN.md) for model architecture details
@@ -56,10 +85,32 @@
 - Control loop: 10-50 Hz depending on model inference speed
 - Communication: USB serial to robot arm controller
 
-### 4. Robot Hardware
+### 4. Robot (Sim)
+- **Isaac Sim:** Franka Emika Panda (7-DOF + gripper) — industry standard sim robot
+- Pre-built URDF/USD models available in Isaac Sim asset library
+- Workspace: configurable tabletop scene with randomized objects
+- Isaac Lab provides pre-built manipulation task environments
+
+### 5. Robot (Real — Future)
 - Consumer arm: SO-100 (6-DOF + gripper) or Koch v1.1
 - Workspace: 30cm x 30cm tabletop
 - Payload: ~200-500g (sufficient for blocks, cups, small objects)
+
+---
+
+## Isaac Sim Setup
+
+### Local Development (RTX 2060, 16GB RAM)
+- Isaac Sim 4.x via NVIDIA Omniverse Launcher
+- Isaac Lab for RL environments and task definitions
+- Use **RTX Real-Time** renderer (not path tracing) — faster on 2060
+- Develop scenes, write task scripts, test control loops
+- Acceptable for iteration; not for final renders
+
+### AWS Rendering (g5.xlarge, A10G)
+- Same Isaac Sim setup but with ray tracing enabled
+- Generate photorealistic training data with domain randomization
+- Render final demo videos with path tracing for maximum visual quality
 
 ---
 
@@ -146,30 +197,26 @@ Push to ECR, pull on any instance — identical environment every time.
 
 ---
 
-## Local Setup (Robot Deployment)
+## Local Setup (Development)
 
 ```
-Local Machine (with GPU, or CPU for demo)
+Local Machine (RTX 2060, 16GB RAM, Windows 11)
   +------------------+
-  |  Inference Server |  (FastAPI / gRPC)
-  |  - Load model     |
-  |  - Process camera |
-  |  - Return actions |
-  +--------+---------+
-           |
-  +--------v---------+     +------------------+
-  |  Robot Controller |<--->|  USB Cameras (2x)|
-  |  - Serial comms   |     +------------------+
-  |  - Safety limits   |
-  |  - Control loop    |
+  |  Isaac Sim        |  (Omniverse)
+  |  - Scene editing  |
+  |  - Task scripting |
+  |  - Quick tests    |
   +--------+---------+
            |
   +--------v---------+
-  |  Robot Arm (USB)  |
+  |  VLA Inference    |  (small model or quantized)
+  |  - Test control   |
+  |  - Debug actions  |
   +------------------+
 ```
 
-If no local GPU: run inference on AWS g5.xlarge via API, accept ~100-200ms network latency.
+For training and heavy rendering: use AWS instances.
+For real hardware (future): add inference server + robot controller + cameras.
 
 ---
 

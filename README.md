@@ -1,19 +1,20 @@
-# VLA: Vision-Language-Action Model for Robot Manipulation
+# VLA-Mini: A Lightweight Vision-Language-Action Model for Robot Manipulation
 
-An open-source VLA model that takes natural language commands and controls a robot arm. Trained on AWS with $25K in credits, validated in NVIDIA Isaac Sim, with a path to real hardware.
+A custom-built VLA model (~2-3B params) that takes natural language commands and controls a robot arm in real-time. 3x smaller than OpenVLA, runs on a consumer GPU. Trained on AWS, validated in NVIDIA Isaac Sim.
 
-**Say "pick up the red block" → robot does it.**
+**Say "pick up the red block" → robot does it. In real-time. On your GPU.**
 
 ## Status: Phase 0 - Foundation
 
 ## What Is This?
 
-A fine-tuned Vision-Language-Action model (based on OpenVLA) that:
-- Takes a **text instruction** ("stack the blocks") + **camera images** as input
-- Outputs **robot actions** (joint movements) in real-time
+A custom Vision-Language-Action model (VLA-Mini) built from scratch:
+- **Custom architecture:** SigLIP/DINOv2 vision + Phi-3 Mini/Qwen2 language + diffusion action head
+- **~2-3B params** — 3x smaller than OpenVLA (7B), real-time inference on RTX 2060
+- Takes a **text instruction** + **camera images** → outputs **robot actions** in <100ms
 - Validated in **NVIDIA Isaac Sim** with photorealistic rendering
-- Path to **real hardware** deployment (SO-100 or Koch v1.1) via sim-to-real transfer
-- Fully open-source: weights, training code, sim environments, deployment scripts
+- Benchmarked against OpenVLA on identical tasks
+- Fully open-source: architecture, weights, training code, sim environments
 
 ## Documentation
 
@@ -46,12 +47,12 @@ VLA/
 
 ## Tech Stack
 
-- **Model:** OpenVLA (7B) — fine-tuned
+- **Model:** VLA-Mini (~2-3B, custom) + OpenVLA (7B, baseline)
 - **Simulation:** NVIDIA Isaac Sim + Isaac Lab (Franka Panda)
 - **Training:** PyTorch + FSDP on AWS p4d.24xlarge (8x A100)
 - **Data:** Isaac Sim synthetic + BridgeData V2 + Open X-Embodiment
 - **Robot (future):** SO-100 or Koch v1.1 (~$250 consumer arm)
-- **Inference:** PyTorch + quantization, targeting >5 Hz control
+- **Inference:** PyTorch + INT8 quantization, targeting <100ms/step on RTX 2060
 - **Tracking:** Weights & Biases
 
 ## License

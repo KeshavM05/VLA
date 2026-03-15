@@ -1,35 +1,97 @@
 # Design
 
-## Model Architecture Decision
+## Model Architecture
 
-### Option A: Fine-tune OpenVLA (Recommended Starting Point)
+### Strategy: Hybrid Approach
+
+1. **Phase 0-1:** Use OpenVLA as a **baseline and reference** — fine-tune it, understand how VLAs work end-to-end, benchmark performance
+2. **Phase 2-3:** Design and train a **custom lightweight VLA** (~2-3B params) — the main deliverable
+
+This gives us a proven baseline to compare against while building something original and more impressive.
+
+### Baseline: OpenVLA (7B) — Reference Only
 
 **OpenVLA** is a 7B parameter Vision-Language-Action model built on:
 - **Prismatic VLM** (vision-language backbone): SigLIP + DinoV2 vision encoders + Llama 2 7B language model
 - **Action head**: Predicts discretized (tokenized) robot actions via next-token prediction
-
-Why start here:
 - Pretrained on Open X-Embodiment (970K+ robot episodes)
-- Already understands language-conditioned manipulation
-- Fine-tuning on custom tasks is well-documented
-- 7B params fits on a single A100 (80GB) for inference, 8x A100s for training
+- We fine-tune this first to learn the domain and establish performance targets
 
-### Option B: Octo
+### Custom Model: "VLA-Mini" (~2-3B params) — The Main Event
 
-**Octo** is a smaller (93M param) generalist robot policy:
-- Transformer-based, diffusion action head
-- Faster inference, easier to fine-tune
-- Less language understanding than OpenVLA
-- Good fallback if OpenVLA is too expensive to fine-tune
+Our custom architecture, designed for efficiency and real-time deployment:
 
-### Option C: Custom (Stretch Goal)
+```
+                    +------------------+
+                    |  Language Input   |
+                    | ("pick up block") |
+                    +--------+---------+
+                             |
+                    +--------v---------+
+                    | Language Encoder  |
+                    | (Phi-3 Mini 3.8B  |
+                    |  or Qwen2 1.5B)   |
+                    | [frozen or LoRA]  |
+                    +--------+---------+
+                             |
+                    +--------v---------+     +------------------+
+                    |  Cross-Attention  |<----| Vision Encoder   |
+                    |  Fusion Module    |     | (SigLIP-SO400M   |
+                    |                   |     |  or DINOv2-S)    |
+                    +--------+---------+     | [frozen]         |
+                             |               +------------------+
+                             |                        ^
+                             |               +--------+--------+
+                             |               | Camera Images    |
+                             |               | (wrist+overhead) |
+                             |               +-----------------+
+                    +--------v---------+
+                    |   Action Head     |
+                    | (Diffusion Policy |
+                    |  or Flow Matching)|
+                    |                   |
+                    | Predicts action   |
+                    | chunks (next 4-8  |
+                    | steps at once)    |
+                    +--------+---------+
+                             |
+                    +--------v---------+
+                    | 7D Action Output  |
+                    | (dx,dy,dz,rot,    |
+                    |  gripper) x chunk |
+                    +------------------+
+```
 
-Build a lighter VLA using:
-- Smaller VLM backbone (Qwen2-VL 2B or PaliGemma)
-- Diffusion policy or flow matching action head
-- Potentially faster inference, more deployable
+#### Component Choices
 
-**Decision: Start with OpenVLA (Option A). Fall back to Octo (B) if compute is insufficient. Explore custom (C) in Phase 3 if time allows.**
+| Component | Option A (Recommended) | Option B (Smaller) | Why |
+|-----------|----------------------|-------------------|-----|
+| **Vision Encoder** | SigLIP-SO400M (400M) | DINOv2-Small (22M) | SigLIP has language alignment built-in; DINOv2 is lighter |
+| **Language Model** | Phi-3 Mini 3.8B | Qwen2-1.5B | Phi-3 is strong for size; Qwen2 is even smaller |
+| **Fusion** | Cross-attention layers | Concatenation + MLP | Cross-attention is more expressive |
+| **Action Head** | Diffusion Policy (DDPM) | Flow Matching | Diffusion is proven; flow matching is newer/faster |
+| **Action Chunking** | 4-8 steps | 1 step | Chunking reduces inference calls, smoother motion |
+
+#### Why This Is Better Than OpenVLA
+
+| | OpenVLA (7B) | VLA-Mini (~2-3B) |
+|--|-------------|-----------------|
+| **Parameters** | 7B | ~2-3B |
+| **Inference GPU** | A100 (80GB) | RTX 2060 (6GB) with quantization |
+| **Inference speed** | ~200-500ms/step | <100ms/step (target) |
+| **Action head** | Tokenized (autoregressive, slow) | Diffusion/flow (parallel, fast) |
+| **Action chunking** | 1 step at a time | 4-8 steps at once |
+| **Deployability** | Needs expensive GPU | Runs on consumer hardware |
+
+#### Key Design Decisions Still Open
+
+| Decision | Options | When to Decide |
+|----------|---------|----------------|
+| Language backbone size | Phi-3 Mini (3.8B) vs Qwen2 (1.5B) | Phase 2 — after baseline experiments |
+| Vision encoder | SigLIP vs DINOv2 | Phase 2 — ablation study |
+| Action head type | Diffusion vs flow matching vs tokenized | Phase 1 — literature review + small experiments |
+| Freeze strategy | What to freeze vs fine-tune | Phase 2 — ablation study |
+| Action chunk size | 1 vs 4 vs 8 | Phase 1 — experiment |
 
 ---
 
@@ -113,12 +175,12 @@ Target: 1K-5K episodes per task, 5-10 tasks = 5K-50K total episodes.
 
 ### Training Configuration
 
+#### Phase 0-1: OpenVLA Baseline Fine-tune
 ```yaml
-# Fine-tuning OpenVLA
 model:
   base: openvla-7b
-  freeze_vision_encoder: true  # Save compute, vision features are good
-  freeze_llm_layers: 0-20     # Freeze early LLM layers
+  freeze_vision_encoder: true
+  freeze_llm_layers: 0-20
   trainable: llm_layers_21-31, action_head, projectors
 
 training:
@@ -126,21 +188,47 @@ training:
   learning_rate: 2e-5
   lr_schedule: cosine with warmup (5% steps)
   batch_size: 32 (per GPU) x 8 GPUs = 256 effective
-  gradient_accumulation: 2 (if needed for memory)
-  max_steps: 50,000-100,000
+  max_steps: 50,000
   mixed_precision: bf16
-  distributed: FSDP (Full Sharded Data Parallel)
+  distributed: FSDP
+
+hardware:
+  instance: p4d.24xlarge (8x A100 80GB)
+  estimated_time: 12-24 hours
+  estimated_cost: $384-768
+```
+
+#### Phase 2-3: VLA-Mini Custom Model
+```yaml
+model:
+  vision_encoder: siglip-so400m (frozen)
+  language_model: phi-3-mini-3.8b (LoRA, rank 64)
+  fusion: cross_attention_layers (4 layers, trainable)
+  action_head: diffusion_policy (trainable)
+    denoising_steps: 10  # DDIM for fast inference
+    action_chunk_size: 4
+    action_dim: 7
+
+training:
+  optimizer: AdamW
+  learning_rate: 1e-4 (action head + fusion), 1e-5 (LoRA)
+  lr_schedule: cosine with warmup (5% steps)
+  batch_size: 64 (per GPU) x 8 GPUs = 512 effective
+  max_steps: 100,000-200,000
+  mixed_precision: bf16
+  distributed: FSDP
 
 data:
   image_size: 224x224
   action_dim: 7
-  action_bins: 256
-  chunk_size: 1  # predict 1 action at a time (can explore chunking later)
+  action_chunk_size: 4  # predict 4 steps at once
 
 hardware:
   instance: p4d.24xlarge (8x A100 80GB)
-  estimated_time: 12-36 hours
-  estimated_cost: $384-1,152
+  estimated_time: 24-72 hours
+  estimated_cost: $768-2,304
+  expected_runs: 5-10 (architecture ablations)
+  total_training_budget: ~$5,000-15,000
 ```
 
 ### Training Loop
@@ -243,7 +331,7 @@ Plan: Start with BF16 + KV-cache. Add quantization if inference is too slow.
 
 | Layer | Technology |
 |-------|-----------|
-| VLA Model | OpenVLA (7B) → fine-tuned |
+| VLA Model | VLA-Mini (~2-3B, custom) + OpenVLA (7B, baseline) |
 | Simulation | NVIDIA Isaac Sim + Isaac Lab |
 | Sim Robot | Franka Emika Panda (7-DOF) |
 | Training Framework | PyTorch + FSDP + Accelerate |

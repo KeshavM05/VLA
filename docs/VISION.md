@@ -2,7 +2,7 @@
 
 ## One-Liner
 
-An open-source Vision-Language-Action model that takes natural language commands and controls a robot arm — trained on AWS, validated in NVIDIA Isaac Sim, with a path to real hardware deployment. Documented publicly for maximum impact.
+A custom-built Vision-Language-Action model that takes natural language commands and controls a robot arm — designed from scratch, trained on AWS, validated in NVIDIA Isaac Sim. Smaller, faster, and more deployable than existing VLAs. Documented publicly for maximum impact.
 
 ## Why This Project
 
@@ -17,20 +17,22 @@ Yet almost nobody is publishing real, reproducible results with consumer-grade h
 
 **AI people can't do hardware. Hardware people can't do AI. We do both.**
 
-A mechatronics engineer who can train a VLA model AND make a physical robot execute those actions is genuinely rare. This project proves that capability publicly.
+A mechatronics engineer who can design a VLA architecture from scratch, train it on cloud GPUs, validate it in photorealistic simulation, AND deploy it on a physical robot is genuinely rare. This isn't a fine-tune — it's a ground-up build that proves deep understanding of both the ML and the robotics.
 
 ## Goals
 
 ### Primary Goals
-1. **Train a VLA model** that translates natural language instructions into robot actions (joint positions / end-effector trajectories)
-2. **Validate in simulation** — demonstrate manipulation tasks in NVIDIA Isaac Sim with photorealistic rendering
-3. **Path to real hardware** — sim-to-real transfer to a consumer arm (SO-100 or Koch v1.1) once model is proven
-4. **Open-source everything** — model weights, training code, sim environments, deployment scripts
+1. **Design and build a custom VLA model** (~2-3B params) that translates natural language instructions into robot actions
+2. **Beat OpenVLA on efficiency** — 3x smaller, real-time inference on consumer GPU, same or better task performance
+3. **Validate in simulation** — demonstrate manipulation tasks in NVIDIA Isaac Sim with photorealistic rendering
+4. **Path to real hardware** — sim-to-real transfer to a consumer arm (SO-100 or Koch v1.1) once model is proven
+5. **Open-source everything** — architecture, model weights, training code, sim environments, deployment scripts
 
 ### Strategic Goals
-5. **Build public credibility** — document the journey, post demos, write technical blog posts
-6. **Create a portfolio piece** that is impossible to fake and immediately impressive
-7. **Attract opportunities** — recruiting interest from top robotics companies, consulting offers, speaking invitations
+6. **Build public credibility** — document the journey, post demos, write technical blog posts
+7. **Create a portfolio piece** that is impossible to fake and immediately impressive — "I built this from scratch"
+8. **Attract opportunities** — recruiting interest from top robotics companies, consulting offers, speaking invitations
+9. **Publishable work** — a custom architecture with benchmark results is conference-worthy (CoRL, ICRA, RSS)
 
 ## What "Done" Looks Like
 
@@ -53,11 +55,12 @@ Either phase produces a video worth more than 100 blog posts.
 | Metric | Target |
 |--------|--------|
 | Tasks the model can handle | 5-10 distinct manipulation tasks |
-| Success rate on trained tasks | >70% |
-| Inference latency | <500ms per action step |
+| Success rate on trained tasks | >70% (match or exceed OpenVLA on target tasks) |
+| Model size | ~2-3B params (vs OpenVLA's 7B) |
+| Inference latency | <100ms per action step (real-time capable on RTX 2060) |
 | GitHub stars (6 months post-launch) | 500+ |
 | Twitter/LinkedIn demo video views | 50K+ |
-| AWS credits consumed | $10-15K (leave buffer for iteration) |
+| AWS credits consumed | $15-20K (more room for architecture experiments) |
 
 ## Content & Clout Strategy
 

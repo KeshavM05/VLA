@@ -74,10 +74,12 @@
 - **Cameras** → 2x USB cameras (wrist + overhead), 640x480 @ 10-30 Hz
 
 ### 2. VLA Model (Core)
-- See [DESIGN.md](DESIGN.md) for model architecture details
-- Runs on GPU (inference): g5.xlarge (A10G) or local GPU if available
-- Input: language tokens + image tokens → fused transformer → action tokens
-- Output: predicted action (varies by action representation choice)
+- See [DESIGN.md](DESIGN.md) for full architecture details
+- **VLA-Mini (custom, ~2-3B):** Primary model. Vision encoder + language model + diffusion action head
+- **OpenVLA (7B):** Baseline for comparison only
+- Inference: VLA-Mini runs on local RTX 2060 (<100ms/step). OpenVLA needs A100.
+- Input: language + camera images → fused representation → action prediction
+- Output: action chunk (4-8 steps of 7D end-effector deltas)
 
 ### 3. Action Executor
 - Translates model output → robot command

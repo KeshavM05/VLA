@@ -1,0 +1,36 @@
+# Cloned external repos
+IsaacLab/
+openvla/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Environments
+.env
+*.pem
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Weights & large files
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+
+# Wandb
+wandb/
+
+# Logs
+*.log
